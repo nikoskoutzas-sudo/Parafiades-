@@ -1,0 +1,131 @@
+<!doctype html><html lang="el"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#b45309">
+<title>Ημερολόγιο παραγωγής παραφυάδων με ορφάνια</title>
+<meta name="claude:search" content="Ημερολόγιο παραγωγής παραφυάδων μελισσών με ορφάνια. Ο μελισσοκόμος καταχωρεί παρτίδες, χωρίζει το αρχικό μελίσσι, βλέπει εργασίες σήμερα και αύριο, στατιστικά ανά σεζόν και προσομοίωση γονιμοποίησης.">
+<style>
+:root{--bg:#0f0e0c;--card:#1a1815;--ink:#ece8e1;--mute:#b0a899;--line:#33302a;--a:#f59e0b;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root.light{--bg:#f7f4ee;--card:#fff;--ink:#1f1b14;--mute:#665e50;--line:#ddd6c8;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;padding:10px 14px;z-index:2}
+header b{flex:1;font-size:1.05rem;line-height:1.2}
+main{max-width:600px;margin:auto;padding:14px 14px 120px}h2{font-size:1.3rem;margin:18px 0 8px}h3{color:var(--a);font-size:1rem;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:10px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .card{margin:0}
+.num{font-size:1.7rem;font-weight:700;color:var(--a)}.m{color:var(--mute);font-size:.9rem}
+label{display:block;margin:10px 0 0;font-weight:600;font-size:.92rem}
+input,select,textarea{width:100%;min-width:0;font:inherit;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+button{font:600 1rem system-ui;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.p,nav button.on{background:var(--a);color:#1a1204;border-color:var(--a)}
+nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:576px;margin:auto;display:flex;gap:6px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:40px}
+nav button{flex:1;border:0;border-radius:32px}
+.ok{display:inline-block;border:1px solid #2f7a4a;color:#3fbf73;border-radius:30px;padding:8px 16px;font-weight:600}
+.hex{display:inline-block;margin:6px 6px 0 0;padding:6px 10px;border-radius:8px;background:var(--a);color:#1a1204}.hex.no{background:var(--line);color:var(--ink)}
+.warn{color:#f87143}
+</style></head><body>
+<header><span style="font-size:1.6rem">🐝</span><b>Ημερολόγιο παραγωγής παραφυάδων με ορφάνια</b><button id="gear" aria-label="Ρυθμίσεις">⚙</button><button id="sun" aria-label="Φωτεινό ή σκοτεινό">☀</button></header>
+<main id="app"></main>
+<nav><button data-v="home">⌂ Αρχική</button><button data-v="list">☰ Παρτίδες</button><button data-v="new">＋ Νέα</button></nav>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,x)=>{try{localStorage.setItem(k,JSON.stringify(x));return 1}catch{return 0}};
+const whole=(v,lo,hi,d)=>{const n=Math.round(+v);return v===""||v==null||!Number.isFinite(n)?d:Math.min(hi,Math.max(lo,n))};
+const clean=s=>({split:whole(s?.split,8,10,9),min:whole(s?.min,1,99,4)});
+let list=load("batches",[]),set=clean(load("settings",{})),view="home",edit=null,year=null,storeOk=1,dirty=false,msg="";
+const leave=()=>!dirty||confirm("Οι αλλαγές δεν έχουν αποθηκευτεί. Να χαθούν;");
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const add=(s,n)=>{const d=new Date(s+"T12:00");d.setDate(d.getDate()+n);return d};
+const fmt=d=>d.toLocaleDateString("el-GR",{day:"numeric",month:"short"});
+const tasks=()=>[[0,"Χώρισμα και δημιουργία ορφανού μελισσιού"],[4,"Έλεγχος βασιλοκελιών, αφαίρεση όσων σφραγίστηκαν πρόωρα"],[set.split,"Χώρισμα ορφανού σε παραφυάδες με βασιλοκελί"],[13,"Εκκόλαψη βασιλισσών, χωρίς άνοιγμα"],[18,"Γαμήλιες πτήσεις, αποφυγή ενόχλησης"],[26,"Έλεγχος ωοτοκίας"],[35,"Αξιολόγηση γέννας, συνενώσεις"]];
+const colors=[["Μπλε","#3b82f6"],["Λευκό","#f4f4f5"],["Κίτρινο","#facc15"],["Κόκκινο","#ef4444"],["Πράσινο","#22c55e"]];
+const fields={date:iso(new Date()),hive:"",breed:"",pb:2,pp:3,w:.82,feed:1,nucs:"",withCell:"",mated:"",notes:""};
+const newHive=()=>({name:"",brood:8,bees:16,food:6,ob:6,obe:11,of:4,cells:10,num:3});
+const hivesOf=b=>b.hives||[{...newHive(),...Object.fromEntries(Object.keys(newHive()).filter(k=>b[k]!==undefined).map(k=>[k,b[k]]))}];
+const ints=["bees","obe","num"];
+const tidy=x=>{const o={...x};ints.forEach(k=>{if(o[k]!==undefined&&o[k]!=="")o[k]=whole(o[k],0,999,0)});return o};
+function one(b,x){const bees=whole(x.bees,0,999,0),be=Math.min(whole(x.obe,0,999,0),bees),n=whole(x.num??3,0,999,0);return{bees,be,n}}
+const share=(t,n)=>Array.from({length:n},(_,i)=>Math.floor(t/n)+(i<t%n?1:0));
+function calc(b){const n=hivesOf(b).reduce((s,x)=>s+one(b,x).n,0),m=+b.date.slice(5,7),dr=m==4||m==5?1:m==3||m==6?.85:.45;
+let p=+b.w*dr+(+b.feed?.05:0);return{n,p:Math.min(.9,Math.max(.05,p)),dr}}
+const hiveCard=(x,i)=>{const f=(k,l,t="number")=>`<label>${l}<input data-h="${i}" data-k="${k}" type="${t}" min="0"${t=="number"?' step="1" inputmode="numeric"':""} value="${esc(x[k]??3)}"></label>`;
+return`<div class="card"><h3>Αρχικό μελίσσι ${i+1}</h3>${f("name","Όνομα / Αριθμός","text")}<div class="two">${f("bees","Πληθυσμός αρχικού")}${f("obe","Πληθυσμός παραφυάδας")}</div>${f("num","Αριθμός παραφυάδων")}<p id="r${i}" aria-live="polite"></p>${edit.hives.length>1?`<button data-rm="${i}">Αφαίρεση μελισσιού</button>`:""}</div>`};
+const active=b=>(new Date()-add(b.date,0))/864e5<36;
+function due(off){const t=iso(add(iso(new Date()),off));return list.flatMap(b=>tasks().filter(x=>iso(add(b.date,x[0]))==t).map(x=>`<div class="card"><b>${esc(b.hive||"Παρτίδα "+fmt(add(b.date,0)))}</b><br>${x[1]}</div>`)).join("")}
+let mon=0,sel=iso(new Date());
+const byDay=t=>list.flatMap(b=>tasks().filter(x=>iso(add(b.date,x[0]))==t).map(x=>({b,text:x[1]})));
+function calendar(){const n=new Date(),f=new Date(n.getFullYear(),n.getMonth()+mon,1),len=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();
+let g=["Δε","Τρ","Τε","Πε","Πα","Σα","Κυ"].map(d=>`<span class="m">${d}</span>`).join("")+"<span></span>".repeat((f.getDay()+6)%7);
+for(let i=1;i<=len;i++){const t=iso(new Date(f.getFullYear(),f.getMonth(),i)),c=byDay(t).length;g+=`<button data-d="${t}" aria-label="${i}, εργασίες: ${c}" style="padding:12px 0;border-radius:10px;${c?"background:var(--a);color:#1a1204;":""}${t==iso(n)?"border:2px solid #22c55e;":""}${t==sel?"outline:3px solid var(--ink);outline-offset:-1px":""}">${i}</button>`}
+return`<h2>Ημερολόγιο εργασιών</h2><div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between;align-items:center"><button data-m="-1" aria-label="Προηγούμενος μήνας">‹</button><b>${f.toLocaleDateString("el-GR",{month:"long",year:"numeric"})}</b><button data-m="1" aria-label="Επόμενος μήνας">›</button></div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin-top:8px">${g}</div></div><h3>${fmt(add(sel,0))}</h3>${byDay(sel).map(x=>`<div class="card"><b>${esc(x.b.hive||"Παρτίδα "+fmt(add(x.b.date,0)))}</b><br>${x.text}</div>`).join("")||'<p class="m">Καμία εργασία αυτή την ημέρα.</p>'}`}
+const item=b=>`<div class="card"><b>${esc(b.hive||"Παρτίδα")}</b><br><span class="m">Έναρξη ${fmt(add(b.date,0))} ${b.date.slice(0,4)}, ${b.nucs===""?calc(b).n+" αναμενόμενες":esc(b.nucs)+""} παραφυάδες</span><br><button data-open="${b.id}">Άνοιγμα</button></div>`;
+const inp=(k,l,t="number")=>`<label>${l}<input id="${k}" type="${t}" min="0" value="${esc(edit[k])}"></label>`;
+function render(){
+document.querySelectorAll("nav button").forEach(x=>x.className=x.dataset.v==view?"on":"");
+let h="";
+if(view=="home"){const a=list.filter(active);h=`<h2>Ενεργές παρτίδες (${a.length})</h2>${a.map(item).join("")||'<p class="m">Δεν υπάρχουν. Πατήστε «Νέα».</p>'}<h2>Σήμερα</h2>${due(0)||'<span class="ok">✓ Όλα εντάξει</span>'}<h2>Αύριο</h2>${due(1)||'<p class="m">Καμία εργασία για αύριο.</p>'}${calendar()}`}
+if(view=="list"){const ys=[...new Set([String(new Date().getFullYear()),...list.map(b=>b.date.slice(0,4))])].sort().reverse();year=ys.includes(year)?year:ys[0];
+const l=list.filter(b=>b.date.startsWith(year)),sum=(x,k)=>x.reduce((s,b)=>s+ +b[k],0);
+const rate=(a,b)=>{const x=l.filter(r=>r[a]!==""&&r[b]!==""&&+r[b]>0);return x.length?Math.round(100*sum(x,a)/sum(x,b))+"%":"—"};
+h=`<h2>Παρτίδες (${l.length})</h2><select id="year" aria-label="Σεζόν">${ys.map(y=>`<option ${y==year?"selected":""}>${y}</option>`).join("")}</select><div class="two" style="margin-top:8px">${[["Παρτίδες",l.length],["Παραφυάδες",sum(l,"nucs")],["Με βασιλοκελί",rate("withCell","nucs")],["Γονιμοποίηση",rate("mated","withCell")]].map(s=>`<div class="card">${s[0]}<div class="num">${s[1]}</div></div>`).join("")}</div>${l.map(item).join("")||'<p class="m">Καμία παρτίδα σε αυτή τη σεζόν.</p>'}`}
+if(view=="new")h=`<h2>${edit.id?"Παρτίδα":"Νέα παρτίδα"}</h2><div class="card"><h3>📅 ΒΑΣΙΚΑ ΣΤΟΙΧΕΙΑ</h3>${inp("date","Ημερομηνία έναρξης","date")}<div id="dates"></div><label>Μελίσσι έναρξης / Τοποθεσία<input id="hive" type="text" placeholder="π.χ. #12 / Τοποθεσία" value="${esc(edit.hive)}"></label><label>Βασίλισσα δότρια / Φυλή<input id="breed" type="text" placeholder="π.χ. Καρνικά #5 ή Buckfast" value="${esc(edit.breed)}"></label></div>
+${edit.hives.map(hiveCard).join("")}<p><button id="addh">＋ Προσθήκη αρχικού μελισσιού</button></p>
+<div class="card"><h3>Κοινές ρυθμίσεις</h3><label>Καιρός<select id="w"><option value="0.82">Καλός</option><option value="0.65">Άστατος</option><option value="0.4">Κακός</option></select></label><label>Τροφοδοσία<select id="feed"><option value="1">Ναι</option><option value="0">Όχι</option></select></label></div>
+<div class="card" id="est" aria-live="polite"></div>
+<div class="card"><h3>Αποτελέσματα</h3>${inp("nucs","Παραφυάδες που έγιναν")}${inp("withCell","Με βασιλοκελί")}${inp("mated","Γονιμοποιημένες")}<p class="m">Αφήστε κενά όσα δεν έχουν μετρηθεί ακόμα.</p></div>
+<div class="card"><h3>Σημειώσεις</h3><textarea id="notes" rows="4" placeholder="Καιρός, τροφοδοσία, παρατηρήσεις…">${esc(edit.notes)}</textarea></div>
+<p id="err" class="warn" role="alert"></p><div class="two"><button id="cancel">Ακύρωση</button><button class="p" id="ok">✓ Αποθήκευση</button></div>${edit.id?'<p><button id="del">Διαγραφή παρτίδας</button></p>':""}`;
+if(view=="set")h=`<h2>Ρυθμίσεις</h2><div class="card"><label>Ημέρα χωρίσματος του ορφανού<input id="split" type="number" min="8" max="10" value="${set.split}"></label><label>Ελάχιστα πλαίσια πληθυσμού στο ορφανό<input id="min" type="number" min="1" value="${set.min}"></label></div><div class="card"><h3>Αντίγραφο ασφαλείας</h3><p class="m">Τα δεδομένα μένουν μόνο σε αυτή τη συσκευή. Κάντε εξαγωγή τακτικά και φυλάξτε το αρχείο αλλού, π.χ. στο email ή στο Drive σας.</p><div class="two"><button class="p" id="exp">Εξαγωγή</button><button id="imp">Εισαγωγή</button></div><input id="file" type="file" accept=".json,application/json" hidden><p class="m">Η εισαγωγή προσθέτει τις παρτίδες του αρχείου. Όσες υπάρχουν ήδη αντικαθίστανται με αυτές του αρχείου, όπως και οι ρυθμίσεις.</p><p role="status">${msg}</p></div>`;
+if(!storeOk)h=`<p class="warn">Η αποθήκευση δεν λειτουργεί σε αυτόν τον browser.</p>`+h;
+$("app").innerHTML=h;
+if(view=="new"){$("w").value=edit.w;$("feed").value=edit.feed;live()}}
+function live(){const b=edit,c=calc(b),[cn,cc]=colors[+b.date.slice(0,4)%5]||colors[0];if(!b.date)return;
+$("dates").innerHTML=`<div class="two card" style="border-style:dashed;margin-top:10px">${[["Χώρισμα ορφανού",set.split],["Εκκόλαψη",13],["Έλεγχος γόνου",26]].map(x=>`<div><span class="m">${x[0]}</span><br><b>${fmt(add(b.date,x[1]))}</b></div>`).join("")}<div><span class="m">Χρώμα ${b.date.slice(0,4)}</span><br><b><span style="color:${cc}">●</span> ${cn}</b></div></div>`;
+let w="";b.hives.forEach((x,i)=>{const o=one(b,x);$("r"+i).innerHTML=`Παραφυάδα (ορφανό): πληθυσμός ${o.be}. Με την παλιά βασίλισσα: ${o.bees-o.be}. <b>${o.n} παραφυάδες</b>${o.n?`. Πλαίσια ανά παραφυάδα: ${share(o.be,o.n).join(", ")}`:""}.`+(o.n>o.be?`<br><span class="warn">Τα πλαίσια δεν φτάνουν για όλες τις παραφυάδες.</span>`:"")+(o.be<set.min?`<br><span class="warn">Η παραφυάδα έχει λιγότερα από ${set.min} πλαίσια πληθυσμού.</span>`:"")});
+if(c.dr<.5)w+='<p class="warn">Εκτός Μαρτίου–Ιουνίου οι κηφήνες λιγοστεύουν.</p>';
+$("est").innerHTML=`<h3>Προσομοίωση</h3><p>Σύνολο: ${c.n} παραφυάδες από ${b.hives.length} μελίσσια, πιθανότητα γονιμοποίησης περίπου ${Math.round(c.p*100)}%.</p>${w}<button id="sim">Τρέξε προσομοίωση</button><div id="hex"></div><p class="m">Ενδεικτικό μοντέλο.</p><details><summary>Εργασίες παρτίδας</summary>${tasks().map(t=>`<p><b>${fmt(add(b.date,t[0]))}</b> ${t[1]}</p>`).join("")}</details>`}
+function check(b){const has=k=>String(b[k]??"")!=="",names={nucs:"Παραφυάδες που έγιναν",withCell:"Με βασιλοκελί",mated:"Γονιμοποιημένες"};
+for(const k in names)if(has(k)&&!/^\d+$/.test(b[k]))return[k,`Στο «${names[k]}» βάλτε ακέραιο αριθμό, 0 ή μεγαλύτερο.`];
+for(const[a,c]of[["withCell","nucs"],["mated","withCell"],["mated","nucs"]])if(has(a)&&has(c)&&+b[a]>+b[c])return[a,`Το «${names[a]}» (${b[a]}) δεν μπορεί να ξεπερνά το «${names[c]}» (${b[c]}).`];
+return null}
+function exportData(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"parafyades",version:1,batches:list,settings:set},null,1)],{type:"application/json"}));
+a.download=`parafyades-${iso(new Date())}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+const obj=x=>x&&typeof x=="object"&&!Array.isArray(x);
+const valid=b=>obj(b)&&Number.isFinite(b.id)&&/^\d{4}-\d{2}-\d{2}$/.test(b.date)&&(b.hives===undefined||Array.isArray(b.hives)&&b.hives.length&&b.hives.every(obj));
+async function importData(file){try{const d=JSON.parse(await file.text());
+if(d.app!="parafyades"||!Array.isArray(d.batches)||!d.batches.every(valid))throw 0;
+const all=new Map(list.map(b=>[b.id,b]));d.batches.forEach(b=>all.set(b.id,{...fields,...b}));
+const next=[...all.values()],ns=clean(d.settings);
+if(!save("batches",next)||!save("settings",ns)){msg="Η εισαγωγή δεν αποθηκεύτηκε σε αυτόν τον browser."}else{list=next;set=ns;msg=`Έγινε εισαγωγή. Παρτίδες στο αρχείο: ${d.batches.length}.`}}
+catch{msg="Το αρχείο δεν είναι έγκυρο αντίγραφο της εφαρμογής. Δεν άλλαξε τίποτα."}render()}
+const blank=()=>({...fields,hives:[newHive()]});
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+if((t.dataset.v||t.id=="gear"||t.id=="cancel")&&view=="new"){if(!leave())return;dirty=false}
+if(t.dataset.v){msg="";view=t.dataset.v;if(view=="new")edit=blank()}
+else if(t.dataset.open){const o=list.find(b=>b.id==t.dataset.open);edit={...fields,...o,hives:hivesOf(o).map(tidy)};view="new"}
+else if(t.id=="addh"){edit.hives.push(newHive());dirty=true;const y=scrollY;render();scrollTo(0,y);return}
+else if(t.dataset.rm){edit.hives.splice(+t.dataset.rm,1);dirty=true;const y=scrollY;render();scrollTo(0,y);return}
+else if(t.dataset.d||t.dataset.m){if(t.dataset.d)sel=t.dataset.d;else mon+=+t.dataset.m;const y=scrollY;render();scrollTo(0,y);return}
+else if(t.id=="gear"){msg="";view="set"}
+else if(t.id=="exp"){exportData();return}
+else if(t.id=="imp"){$("file").click();return}
+else if(t.id=="sun"){save("light",document.documentElement.classList.toggle("light"));return}
+else if(t.id=="sim"){const c=calc(edit);let h="",k=0;for(let i=1;i<=c.n;i++){const s=Math.random()<c.p;k+=s;h+=`<span class="hex${s?"":" no"}">${i} ${s?"γεννά":"απέτυχε"}</span>`}$("hex").innerHTML=h+`<p>Πέτυχαν ${k} από ${c.n}.</p>`;return}
+else if(t.id=="ok"){if(!edit.date){$("date").focus();return}const bad=check(edit);if(bad){$("err").textContent=bad[1];$(bad[0]).focus();return}edit.hives=edit.hives.map(tidy);dirty=false;if(edit.id)list=list.map(b=>b.id==edit.id?edit:b);else list.push({...edit,id:Date.now()});storeOk=save("batches",list);view="list";year=edit.date.slice(0,4)}
+else if(t.id=="cancel")view="home";
+else if(t.id=="del"){if(!t.dataset.sure){t.dataset.sure=1;t.textContent="Πατήστε ξανά για διαγραφή";return}dirty=false;list=list.filter(b=>b.id!=edit.id);storeOk=save("batches",list);view="list"}
+else return;render();scrollTo(0,0)});
+document.addEventListener("input",e=>{const i=e.target.id;
+if(view=="new"){dirty=true;$("err").textContent=""}
+if(view=="set"){if(i=="split"||i=="min"){const v=e.target.value,ns=clean({...set,[i]:v});if(v!==""&&+v===ns[i]){set=ns;save("settings",set)}}}
+else if(i=="year"){year=e.target.value;render()}
+else if(view=="new"&&e.target.dataset.k){edit.hives[e.target.dataset.h][e.target.dataset.k]=e.target.value;live()}
+else if(view=="new"){edit[i]=e.target.value;if(!["hive","breed","notes","nucs","withCell","mated"].includes(i))live()}});
+document.addEventListener("change",e=>{const i=e.target.id;
+if(i=="split"||i=="min"){set=clean({...set,[i]:e.target.value===""?set[i]:e.target.value});e.target.value=set[i];save("settings",set)}
+else if(ints.includes(e.target.dataset.k)&&e.target.value!==""){const k=e.target.dataset.k,x=edit.hives[e.target.dataset.h];x[k]=e.target.value=whole(e.target.value,0,999,0);live()}
+else if(i=="file"&&e.target.files[0])importData(e.target.files[0])});
+addEventListener("beforeunload",e=>{if(dirty)e.preventDefault()});
+if(load("light",false))document.documentElement.classList.add("light");
+render();
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
